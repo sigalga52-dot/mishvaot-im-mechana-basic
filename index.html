@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>דף עבודה אינטראקטיבי - משוואות</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0fdf4; /* Light green background */
+            color: #1f2937;
+        }
+        .equation-card {
+            transition: all 0.3s ease;
+        }
+        .equation-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-green-800 mb-2">תרגול משוואות</h1>
+            <p class="text-gray-600">פתרו את המשוואות הבאות. מצאו את הערך של \(x\).</p>
+        </header>
+
+        <div id="equations-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Equations will be dynamically inserted here -->
+        </div>
+
+        <div class="mt-8 text-center">
+            <button onclick="checkAllAnswers()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition duration-200 transform hover:scale-105">
+                בדוק את כל התשובות
+            </button>
+        </div>
+        
+        <div id="final-score" class="mt-6 text-center text-2xl font-bold hidden"></div>
+    </div>
+
+    <script>
+        // Define the equations based on the image
+        // Format: { id: 'letter', latex: '...', answer: number, type: 'simple'/'complex' }
+        // For simpler explanation logic, we categorize them
+        const equations = [
+            // Column 1
+            { id: 'א', latex: '\\frac{x}{2} = 3', answer: 6, multiplier: 2, numerator: 'x', rhs: 3 },
+            { id: 'ב', latex: '\\frac{x}{5} = -4', answer: -20, multiplier: 5, numerator: 'x', rhs: -4 },
+            { id: 'ג', latex: '-\\frac{x}{2} = 20', answer: -40, multiplier: 2, numerator: '-x', rhs: 20 },
+            { id: 'ד', latex: '-\\frac{x}{6} = 1.5', answer: -9, multiplier: 6, numerator: '-x', rhs: 1.5 },
+            { id: 'ה', latex: '-\\frac{x}{4} = -2', answer: 8, multiplier: 4, numerator: '-x', rhs: -2 },
+            
+            // Column 2
+            { id: 'ו', latex: '\\frac{5x}{2} = 10', answer: 4, multiplier: 2, numerator: '5x', rhs: 10, coeff: 5 },
+            { id: 'ז', latex: '\\frac{3x}{4} = 18', answer: 24, multiplier: 4, numerator: '3x', rhs: 18, coeff: 3 },
+            { id: 'ח', latex: '\\frac{2x}{3} = -4', answer: -6, multiplier: 3, numerator: '2x', rhs: -4, coeff: 2 },
+            { id: 'ט', latex: '-\\frac{7x}{3} = 28', answer: -12, multiplier: 3, numerator: '-7x', rhs: 28, coeff: -7 },
+            { id: 'י', latex: '-\\frac{2x}{5} = 10', answer: -25, multiplier: 5, numerator: '-2x', rhs: 10, coeff: -2 },
+
+            // Column 3
+            { id: 'יא', latex: '\\frac{x+1}{3} = 2', answer: 5, multiplier: 3, numerator: 'x+1', rhs: 2, add: 1 },
+            { id: 'יב', latex: '\\frac{x-3}{4} = 5', answer: 23, multiplier: 4, numerator: 'x-3', rhs: 5, add: -3 },
+            { id: 'יג', latex: '\\frac{-x+2}{3} = 4', answer: -10, multiplier: 3, numerator: '-x+2', rhs: 4, add: 2, coeff: -1 },
+            { id: 'יד', latex: '\\frac{-x-1}{5} = -2', answer: 9, multiplier: 5, numerator: '-x-1', rhs: -2, add: -1, coeff: -1 },
+            { id: 'טו', latex: '\\frac{-2+x}{4} = -10', answer: -38, multiplier: 4, numerator: '-2+x', rhs: -10, add: -2 },
+
+            // Column 4
+            { id: 'טז', latex: '3 \\cdot \\frac{x+7}{4} = 9', answer: 5, multiplier: 4, numerator: '3(x+7)', rhs: 9, outer_coeff: 3, add: 7 },
+            { id: 'יז', latex: '4 \\cdot \\frac{x-2}{5} = 12', answer: 17, multiplier: 5, numerator: '4(x-2)', rhs: 12, outer_coeff: 4, add: -2 },
+            { id: 'יח', latex: '2 \\cdot \\frac{4-x}{3} = -6', answer: 13, multiplier: 3, numerator: '2(4-x)', rhs: -6, outer_coeff: 2, add: 4, coeff: -1, reversed: true },
+            { id: 'יט', latex: '3 \\cdot \\frac{-x-5}{2} = 12', answer: -13, multiplier: 2, numerator: '3(-x-5)', rhs: 12, outer_coeff: 3, add: -5, coeff: -1 },
+            { id: 'כ', latex: '-5 \\cdot \\frac{-1+x}{6} = 10', answer: -11, multiplier: 6, numerator: '-5(-1+x)', rhs: 10, outer_coeff: -5, add: -1 }
+        ];
+
+        // פונקציית עזר לעיצוב מספרים בתוך טקסט עברי כך שהמינוס יופיע משמאל
+        function formatNumberForRTL(num) {
+            return `<span dir="ltr">${num}</span>`;
+        }
+
+        function renderEquations() {
+            const container = document.getElementById('equations-container');
+            
+            equations.forEach((eq, index) => {
+                const card = document.createElement('div');
+                card.className = 'equation-card bg-white p-6 rounded-xl shadow-md border border-gray-100 flex flex-col justify-between';
+                card.id = `card-${index}`;
+                
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-4 border-b pb-2">
+                        <span class="text-gray-500 font-bold text-lg">${eq.id}.</span>
+                        <div class="text-2xl math-content" dir="ltr">$$${eq.latex}$$</div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-3 space-x-reverse mb-4">
+                        <label for="input-${index}" class="text-gray-700 font-medium whitespace-nowrap">x = </label>
+                        <input type="number" dir="ltr" id="input-${index}" class="form-input w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition shadow-sm text-center text-lg font-mono" placeholder="הכנס תשובה">
+                        <button onclick="checkAnswer(${index})" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-4 py-2 rounded-lg font-medium transition border border-blue-200">בדוק</button>
+                    </div>
+                    
+                    <div id="feedback-${index}" class="hidden mt-4 p-4 rounded-lg text-sm border"></div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+
+        function generateExplanation(eq) {
+            let explanation = `<p class="font-bold text-red-600 mb-2">לא מדויק. בואו נפתור ביחד:</p>`;
+            explanation += `<p class="mb-2">אנחנו רוצים להשאיר את ה-x לבד.</p>`;
+            explanation += `<p class="mb-2">קודם כל צריך לכפול במכנה <strong>(${formatNumberForRTL(eq.multiplier)})</strong> כדי להיפטר מהשבר, אבל <strong>אם כופלים צד אחד ב-${formatNumberForRTL(eq.multiplier)}, חייבים לכפול גם את הצד השני ב-${formatNumberForRTL(eq.multiplier)}</strong>.</p>`;
+            
+            let step1_lhs = eq.numerator;
+            let step1_rhs = eq.rhs * eq.multiplier;
+            explanation += `<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg" dir="ltr">$$${step1_lhs} = ${step1_rhs}$$</div>`;
+
+            let current_add = eq.add;
+            let current_coeff = eq.coeff;
+
+            // Handle outer coefficient (like eq טז) - Expand parentheses
+            if (eq.outer_coeff) {
+                explanation += `<p class="mb-2">כעת נפתח את הסוגריים. נכפול את ${formatNumberForRTL(eq.outer_coeff)} בכל אחד מהאיברים שבתוך הסוגריים.</p>`;
+                
+                // Calculate new coeff and add
+                let internal_coeff = eq.coeff || (eq.reversed ? -1 : (eq.numerator.includes('-x') ? -1 : 1));
+                current_coeff = eq.outer_coeff * internal_coeff;
+                current_add = eq.outer_coeff * eq.add;
+
+                let expanded_lhs = "";
+                if (eq.reversed && eq.add) {
+                    expanded_lhs = `${current_add} ${current_coeff < 0 ? '-' : '+'} ${Math.abs(current_coeff)}x`;
+                } else if (!eq.reversed && eq.add) {
+                    expanded_lhs = `${current_coeff}x ${current_add < 0 ? '-' : '+'} ${Math.abs(current_add)}`;
+                }
+
+                explanation += `<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg" dir="ltr">$$${expanded_lhs} = ${step1_rhs}$$</div>`;
+                step1_lhs = expanded_lhs;
+            }
+
+            // Handle addition/subtraction
+            if (current_add !== undefined) {
+                let op = current_add > 0 ? 'נחסר' : 'נוסיף';
+                let val = Math.abs(current_add);
+                let sign = current_add > 0 ? '+' : '-';
+                
+                // שינוי הניסוח כאן לפי הבקשה החדשה
+                let intro_text = current_coeff && Math.abs(current_coeff) !== 1 ? "בשלב זה" : "כעת";
+                
+                if (eq.reversed || (eq.add && eq.outer_coeff)) {
+                     explanation += `<p class="mb-2">${intro_text} מי שמפריע ל-x להיות לבד זה ${formatNumberForRTL(current_add)}, אז ${op} ${formatNumberForRTL(val)} מצד שמאל, ואז חייבים ${op} ${formatNumberForRTL(val)} גם מצד ימין.</p>`;
+                } else {
+                     explanation += `<p class="mb-2">${intro_text} מי שמפריע ל-x להיות לבד זה <span dir="ltr">${sign}${val}</span> ולכן ${op} ${formatNumberForRTL(val)} מצד שמאל, ואז חייבים ${op} ${formatNumberForRTL(val)} גם מצד ימין.</p>`;
+                }
+                
+                step1_rhs = step1_rhs - current_add;
+                let final_x = "";
+                if (current_coeff) {
+                    final_x = `${current_coeff}x`;
+                    if (current_coeff === 1) final_x = 'x';
+                    if (current_coeff === -1) final_x = '-x';
+                } else {
+                     final_x = (eq.reversed || eq.numerator.includes('-x')) ? '-x' : 'x';
+                }
+                
+                // If this is the last step, color it green
+                if (current_coeff === 1 || (!current_coeff && !eq.reversed && !eq.numerator.includes('-x'))) {
+                    explanation += `<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg font-bold text-green-700" dir="ltr">$$${final_x} = ${step1_rhs}$$</div>`;
+                } else {
+                    explanation += `<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg" dir="ltr">$$${final_x} = ${step1_rhs}$$</div>`;
+                }
+            }
+
+            // Handle final coefficient
+            let final_c = current_coeff !== undefined ? current_coeff : (eq.coeff || (eq.reversed ? -1 : (eq.numerator.includes('-x') ? -1 : 1)));
+            
+            if (final_c !== 1 && final_c !== undefined) {
+                 if (final_c === -1) {
+                        explanation += `<p class="mb-2">נכפול או נחלק את שני האגפים ב-${formatNumberForRTL('-1')}.</p>`;
+                 } else {
+                        explanation += `<p class="mb-2">כעת אנחנו רוצים ש-x ישאר לבד, מי שמפריע לו זה כפל ב-${formatNumberForRTL(final_c)}, ולכן אנחנו מחלקים ב-${formatNumberForRTL(final_c)} את שני הצדדים.</p>`;
+                 }
+                 explanation += `<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg font-bold text-green-700" dir="ltr">$$x = ${eq.answer}$$</div>`;
+            } else if (!eq.outer_coeff && eq.add === undefined) {
+                 // Simple equations like x/2 = 3. Don't show the answer twice.
+                 if (step1_lhs === 'x' || step1_lhs === 'x ') {
+                    // It's already the final step, just color it green
+                    explanation = explanation.replace(`<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg" dir="ltr">$$${step1_lhs} = ${step1_rhs}$$</div>`, `<div class="bg-gray-50 p-3 rounded my-2 text-center text-lg font-bold text-green-700" dir="ltr">$$x = ${eq.answer}$$</div>`);
+                 }
+            }
+
+            return explanation;
+        }
+
+        function checkAnswer(index) {
+            const eq = equations[index];
+            const inputEl = document.getElementById(`input-${index}`);
+            const feedbackEl = document.getElementById(`feedback-${index}`);
+            const cardEl = document.getElementById(`card-${index}`);
+            
+            const userVal = parseFloat(inputEl.value);
+
+            feedbackEl.classList.remove('hidden', 'bg-green-100', 'border-green-400', 'text-green-800', 'bg-red-50', 'border-red-400', 'text-red-800', 'bg-yellow-50', 'border-yellow-400', 'text-yellow-800');
+
+            if (isNaN(userVal)) {
+                feedbackEl.classList.add('bg-yellow-50', 'border-yellow-400', 'text-yellow-800');
+                feedbackEl.innerHTML = 'אנא הזן מספר.';
+                feedbackEl.classList.remove('hidden');
+                return false;
+            }
+
+            if (userVal === eq.answer) {
+                // Correct
+                // וידוא שהקונפטי נקרא רק כשהתשובה באמת נכונה
+                try {
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+                } catch (e) {
+                    console.error("Confetti error:", e);
+                }
+                
+                cardEl.classList.add('ring-2', 'ring-green-400');
+                cardEl.classList.remove('ring-2', 'ring-red-400');
+                inputEl.classList.add('bg-green-50', 'border-green-400');
+                inputEl.classList.remove('bg-red-50', 'border-red-400');
+                
+                feedbackEl.classList.add('bg-green-100', 'border-green-400', 'text-green-800');
+                feedbackEl.innerHTML = '<span class="text-xl mr-2">✅</span> <strong>כל הכבוד!</strong> תשובה נכונה.';
+                feedbackEl.classList.remove('hidden');
+                return true;
+            } else {
+                // Incorrect
+                cardEl.classList.add('ring-2', 'ring-red-400');
+                cardEl.classList.remove('ring-2', 'ring-green-400');
+                inputEl.classList.add('bg-red-50', 'border-red-400');
+                inputEl.classList.remove('bg-green-50', 'border-green-400');
+                
+                feedbackEl.classList.add('bg-red-50', 'border-red-400', 'text-gray-800');
+                feedbackEl.innerHTML = generateExplanation(eq);
+                feedbackEl.classList.remove('hidden');
+                
+                // Re-render mathjax for the new explanation
+                if (window.MathJax) {
+                    MathJax.typesetPromise([feedbackEl]);
+                }
+                return false;
+            }
+        }
+
+        function checkAllAnswers() {
+            let correctCount = 0;
+            let totalAnswered = 0;
+
+            equations.forEach((_, index) => {
+                const input = document.getElementById(`input-${index}`).value;
+                if (input !== '') {
+                    totalAnswered++;
+                    if (checkAnswer(index)) {
+                        correctCount++;
+                    }
+                }
+            });
+
+            const scoreEl = document.getElementById('final-score');
+            scoreEl.classList.remove('hidden');
+            
+            if (totalAnswered === 0) {
+                scoreEl.innerHTML = 'לא הוזנו תשובות עדיין.';
+                scoreEl.className = 'mt-6 text-center text-xl font-medium text-gray-600';
+            } else {
+                scoreEl.innerHTML = `ענית נכון על ${correctCount} מתוך ${equations.length} שאלות!`;
+                if (correctCount === equations.length) {
+                    scoreEl.className = 'mt-6 text-center text-2xl font-bold text-green-600';
+                    
+                    // Celebration for all correct!
+                    const duration = 3000;
+                    const end = Date.now() + duration;
+                    (function frame() {
+                        confetti({
+                            particleCount: 5,
+                            angle: 60,
+                            spread: 55,
+                            origin: { x: 0 },
+                            colors: ['#22c55e', '#3b82f6', '#fbbf24']
+                        });
+                        confetti({
+                            particleCount: 5,
+                            angle: 120,
+                            spread: 55,
+                            origin: { x: 1 },
+                            colors: ['#22c55e', '#3b82f6', '#fbbf24']
+                        });
+                        if (Date.now() < end) {
+                            requestAnimationFrame(frame);
+                        }
+                    }());
+                    
+                } else {
+                    scoreEl.className = 'mt-6 text-center text-2xl font-bold text-blue-600';
+                }
+            }
+        }
+
+        // Initialize
+        window.onload = () => {
+            renderEquations();
+            // מבקש מ-MathJax לרנדר את המשוואות לאחר שהן נוספו למסך
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+        };
+    </script>
+</body>
+</html>
